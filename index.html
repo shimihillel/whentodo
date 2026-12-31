@@ -22,6 +22,7 @@
       <button data-action="backup">☁️ גיבוי</button>
       <button data-action="restore">↥ שחזור</button>
       <button data-action="categories">◉ ניהול קטגוריות</button>
+      <button data-action="ori" id="oriMenu" hidden>↻ חיבור לאורי</button>
     </div>
   </header>
 
@@ -36,6 +37,7 @@
 <div class="overlay hidden" id="overlay"><section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"></section></div>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
+<script src="./ori.js"></script>
 <script>
 const COLORS=["#facbd3","#ffd982","#bfe4ba","#d8c2f1","#b7d5f4","#f3c7a8","#c4e4df","#e8c7df"];
 const DEFAULT_CATS=[
@@ -74,13 +76,17 @@ function openDB(){
 }
 function getData(key){return new Promise((res,rej)=>{const r=db.transaction("data").objectStore("data").get(key);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function setData(key,val){return new Promise((res,rej)=>{const r=db.transaction("data","readwrite").objectStore("data").put(val,key);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
-async function save(){await setData("items",state.items);await setData("cats",state.cats)}
+async function save(){
+ if(window.Ori)return Ori.save();
+ await setData("items",state.items);await setData("cats",state.cats)
+}
 async function init(){
  await openDB();
  state.items=(await getData("items"))||[];
  state.cats=(await getData("cats"))||structuredClone(DEFAULT_CATS);
  render();
  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+ window.Ori?.start();
 }
 
 function latest(item){return [...(item.history||[])].sort((a,b)=>b.date.localeCompare(a.date))[0]}
@@ -170,6 +176,7 @@ function openSheet(html){
  document.body.classList.add("sheet-open");sheet.scrollTop=0;sheet.focus({preventScroll:true});
 }
 function closeSheet(){
+ window.Ori?.clear();
  document.getElementById("overlay").classList.add("hidden");
  document.body.classList.remove("sheet-open");
  (sheetTrigger?.isConnected?sheetTrigger:document.getElementById("addBtn")).focus({preventScroll:true});
@@ -373,7 +380,12 @@ async function backup(){
 document.getElementById("restoreInput").onchange=async e=>{
  try{
   const data=JSON.parse(await e.target.files[0].text());
-  if(!data.items||!data.categories)throw Error();
+  if(!Array.isArray(data.items)||!Array.isArray(data.categories))throw Error();
+  const safeId=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]+$/.test(x);
+  if(!data.categories.every(c=>safeId(c.id)&&typeof c.name==="string"&&/^#[a-f0-9]{6}$/i.test(c.color))||
+    new Set(data.items.map(i=>i.id)).size!==data.items.length||
+    !data.items.every(i=>safeId(i.id)&&typeof i.name==="string"&&(!i.frequency||Number.isFinite(Number(i.frequency.n)))&&
+      Array.isArray(i.history)&&i.history.every(h=>safeId(h.id)&&(!h.image||/^data:image\/(jpeg|jpg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(h.image)))))throw Error();
   if(!confirm("השחזור יחליף את כל הנתונים הקיימים. להמשיך?"))return;
   state.items=data.items;state.cats=data.categories;await save();render();toast("השחזור הושלם ✓");
  }catch{alert("קובץ הגיבוי אינו תקין.")}
@@ -388,6 +400,7 @@ document.addEventListener("click",closeMenu);
 document.getElementById("menu").onclick=e=>{
  e.stopPropagation();const a=e.target.dataset.action;
  if(a==="backup")backup();if(a==="restore")document.getElementById("restoreInput").click();if(a==="categories")openCategories();
+ if(a==="ori")window.Ori?.open();
  closeMenu();
 };
 init();

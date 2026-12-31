@@ -47,6 +47,17 @@ h1 { font-size: 25px; margin: 0; font-weight: 750; color: var(--ink); line-heigh
 .menu { position: absolute; inset-inline-end: 0; top: calc(100% + 10px); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: 0 12px 36px #30283b1a; z-index: 20; min-width: 200px; }
 .menu button { display: block; width: 100%; text-align: start; border: 0; background: none; padding: 12px; border-radius: 10px; }
 .menu button:hover { background: var(--bg); }
+.menu button[hidden] { display: none; }
+.oriCard { background: var(--soft); border: 1px solid #e2d5f1; border-radius: 16px; padding: 16px; }
+.oriCard b, .oriArea summary { color: var(--primary2); font-weight: 650; }
+.oriCard p { margin: 6px 0 0; }
+.oriArea p { font-size: 15px; line-height: 1.55; }
+.oriArea summary { padding: 16px 2px; cursor: pointer; }
+.oriArea input { font-size: 16px; }
+.oriArea #oriURL { font-size: 14px; resize: none; overflow-wrap: anywhere; word-break: break-all; }
+.oriArea .field { margin: 14px 0 5px; }
+.oriFeedback { color: var(--primary2); font-weight: 600; }
+.oriFeedback:empty { margin: 0; }
 .hidden { display: none !important; }
 .search { position: relative; margin: 0 0 12px; }
 .search input { width: 100%; height: 52px; padding: 13px 44px 13px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font-size: 15px; }

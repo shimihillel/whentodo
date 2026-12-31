@@ -1,7 +1,8 @@
-const CACHE = "matai-asiti-v2-design";
-const ASSETS = ["./", "./index.html", "./style.css", "./icon.svg", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
+const CACHE = "matai-asiti-v3-ori-1";
+const ASSETS = ["./", "./index.html", "./ori.js", "./style.css", "./icon.svg", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
+const files = new Set(ASSETS.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(x=>new Request(x,{cache:"reload"})))));
   self.skipWaiting();
 });
 self.addEventListener("activate", e => {
@@ -9,12 +10,9 @@ self.addEventListener("activate", e => {
   self.clients.claim();
 });
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).then(resp => {
-      const copy = resp.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return resp;
-    }).catch(() => caches.match("./index.html")))
-  );
+  if (e.request.method !== "GET" || e.request.headers.has("authorization")) return;
+  const url = new URL(e.request.url);
+  url.search="";
+  if(!files.has(url.href))return;
+  e.respondWith(caches.open(CACHE).then(c=>c.match(url.href)).then(hit=>hit||fetch(e.request)));
 });
