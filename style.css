@@ -104,6 +104,10 @@ body.sheet-open { overflow: hidden; }
 .sheet h2 { margin: 0; font-size: 21px; color: var(--ink); overflow-wrap: anywhere; }
 .icon-btn { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--muted); width: 44px; height: 44px; border-radius: 14px; font-size: 23px; }
 .field { margin: 17px 0; }
+.lead-field p { margin: 8px 0 0; color: #61536e; font-size: 14px; }
+.lead-field #leadPreview:not(:empty) { background: var(--soft); color: var(--primary2); padding: 12px; border-radius: 12px; font-weight: 600; }
+.lead-field input[aria-invalid="true"] ~ #leadPreview:not(:empty) { background: #fff5f6; color: var(--danger); }
+#editLead { overflow-wrap: anywhere; }
 .field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #5d5069; }
 .field input, .field select, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 13px; background: var(--card); padding: 13px; color: var(--ink); min-height: 48px; }
 input[type="date"] { min-width: 0; max-width: 100%; }

@@ -35,7 +35,8 @@ window.Ori=(()=>{
   }
   function sameItem(a,b){
     // Compare photos directly, never serialize the photo history into a second large string.
-    const {history:ah=[],...ai}=a,{history:bh=[],...bi}=b;
+    const {history:ah=[],leadDays:al=0,...ai}=a,{history:bh=[],leadDays:bl=0,...bi}=b;
+    if(al!==bl)return false;
     if(ah.length!==bh.length||JSON.stringify(ai)!==JSON.stringify(bi))return false;
     return ah.every(({image,...row},n)=>{
       const {image:old,...prev}=bh[n];
@@ -59,7 +60,7 @@ window.Ori=(()=>{
       const frequency=n===null?null:n===1?single[unit]:'כל '+n+' '+unitHe(unit,n);
       return {id:i.id,name:i.name,category:categories.get(i.categoryId)||'ללא קטגוריה',
         lastDone:latest(i)?.date||null,frequency,frequencyValue:n,frequencyUnit:unit,
-        nextDueDate:nextDate(i),paused:!!i.paused,notes:i.generalNote||'',updatedAt:updated.get(i.id)};
+        nextDueDate:nextDate(i),leadDays:i.leadDays??0,paused:!!i.paused,notes:i.generalNote||'',updatedAt:updated.get(i.id)};
     });
   }
   // Always publish the committed snapshot, even when another tab triggered a refresh.
@@ -188,7 +189,7 @@ window.Ori=(()=>{
   }
   function setup(count){
     openSheet(title+'<div class="oriArea"><div class="oriCard"><b>החיבור כבוי</b>'+
-      '<p>בהפעלה יישלחו לענן השמות, הקטגוריות, המועדים, התדירות, מצב ההשהיה וההערות הכלליות של כל הפריטים. תמונות והערות מרישומי ביצוע יישארו במכשיר.</p></div>'+
+      '<p>בהפעלה יישלחו לענן השמות, הקטגוריות, המועדים, התדירות, מספר הימים להקדמת המשימה, מצב ההשהיה וההערות הכלליות של כל הפריטים. תמונות והערות מרישומי ביצוע יישארו במכשיר.</p></div>'+
       '<p>היכנסי פעם אחת עם החשבון של ״שימי תעשי״ במכשיר שבו את מנהלת את הרשימה. לאורי תהיה גישה לקריאה בלבד אחרי שתמסרי לו מפתח.</p>'+
       '<form id="oriLogin"><div class="field"><label>כתובת מייל</label><input type="email" id="oriEmail" dir="ltr" autocomplete="username" required></div>'+
       '<div class="field"><label>סיסמה</label><input id="oriPassword" type="password" dir="ltr" autocomplete="current-password" required></div>'+

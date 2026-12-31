@@ -1,4 +1,4 @@
-const CACHE = "matai-asiti-v3-ori-1";
+const CACHE = "matai-asiti-v3-ori-2";
 const ASSETS = ["./", "./index.html", "./ori.js", "./style.css", "./icon.svg", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 const files = new Set(ASSETS.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener("install", e => {

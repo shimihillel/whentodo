@@ -83,6 +83,7 @@ async function save(){
 async function init(){
  await openDB();
  state.items=(await getData("items"))||[];
+ for(const item of state.items)item.leadDays??=0;
  state.cats=(await getData("cats"))||structuredClone(DEFAULT_CATS);
  render();
  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
@@ -193,6 +194,39 @@ document.addEventListener("keydown",e=>{
 
 function catsOptions(sel){return state.cats.sort((a,b)=>a.order-b.order).map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(c.name)}</option>`).join("")}
 
+function validLeadDays(n){return Number.isSafeInteger(n)&&n>=0}
+function leadLabel(n){return n===0?"ביום היעד":n===1?"יום מראש":n===2?"יומיים מראש":n+" ימים מראש"}
+function leadField(value){
+ return `<div class="field lead-field">
+  <label for="leadDays">כמה ימים לפני היעד ליצור משימה?</label>
+  <input id="leadDays" name="leadDays" type="number" inputmode="numeric" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" required value="${value}" aria-describedby="leadHelp leadPreview">
+  <p id="leadHelp">הזיני 0 ליצירה ביום היעד, או למשל 30 כדי שאורי ייצור משימה 30 ימים מראש.</p>
+  <p id="leadPreview" aria-live="polite"></p>
+ </div>`;
+}
+function bindLeadField(item){
+ const input=document.getElementById("leadDays"),preview=document.getElementById("leadPreview");
+ input.oninput=()=>{
+  const n=input.valueAsNumber,valid=validLeadDays(n);
+  const error="יש להזין מספר שלם של ימים, מ־0 ומעלה.";
+  input.setCustomValidity(valid?"":error);
+  input.setAttribute("aria-invalid",String(!valid));
+  preview.textContent="";
+  if(!valid){preview.textContent=error;return}
+  if(!item)return;
+  const due=nextDate(item);
+  if(item.paused){preview.textContent="אורי ידלג על הפריט כל עוד הוא מושהה.";return}
+  if(!due){preview.textContent="ההגדרה תחול כשתקבעי תדירות או תאריך יעד.";return}
+  const start=parseDate(due);
+  start.setDate(start.getDate()-n);
+  if(Number.isFinite(start.getTime())&&start.getFullYear()>0){
+   preview.textContent="לפי ההגדרה, מועד יצירת המשימה הוא "+start.toLocaleDateString("he-IL");
+  }
+ };
+ input.oninput();
+ return input;
+}
+
 function openAdd(){
  openSheet(`<div class="sheet-head"><h2>דבר חדש</h2><button class="icon-btn" onclick="closeSheet()">×</button></div>
  <form id="addForm">
@@ -207,10 +241,13 @@ function openAdd(){
   </div>
   <div id="freqFields" class="field"><label>כל כמה זמן?</label><div style="display:flex;gap:8px"><input type="number" name="n" min="1" value="30"><select name="unit" aria-label="יחידת זמן"><option value="days">ימים</option><option value="weeks">שבועות</option><option value="months">חודשים</option><option value="years">שנים</option></select></div></div>
   <div id="targetFields" class="field hidden"><label>מתי בפעם הבאה?</label><input type="date" name="target"></div>
+  ${leadField(0)}
  </div>
  <button class="primary">שמירה</button></form>`);
  const area=document.getElementById("freqArea");
- document.getElementById("freqToggle").onclick=()=>area.classList.toggle("hidden");
+ const lead=bindLeadField();
+ lead.disabled=true;
+ document.getElementById("freqToggle").onclick=()=>{lead.disabled=area.classList.toggle("hidden")};
  document.querySelectorAll('input[name="mode"]').forEach(r=>r.onchange=()=>{
   document.getElementById("freqFields").classList.toggle("hidden",r.value!=="freq");
   document.getElementById("targetFields").classList.toggle("hidden",r.value!=="target");
@@ -219,7 +256,7 @@ function openAdd(){
   e.preventDefault();const f=new FormData(e.target),name=f.get("name").trim();
   const dup=state.items.find(i=>i.name.trim().toLowerCase()===name.toLowerCase());
   if(dup&&!confirm(`כבר קיים פריט בשם הזה בקטגוריית "${catOf(dup.categoryId).name}". לשמור בכל זאת?`))return;
-  const item={id:uid(),name,categoryId:f.get("cat"),generalNote:"",paused:false,history:[{id:uid(),date:f.get("date"),note:"",image:null}]};
+  const item={id:uid(),name,categoryId:f.get("cat"),generalNote:"",paused:false,leadDays:lead.disabled?0:lead.valueAsNumber,history:[{id:uid(),date:f.get("date"),note:"",image:null}]};
   if(!area.classList.contains("hidden")){
    if(f.get("mode")==="freq")item.frequency={n:+f.get("n"),unit:f.get("unit")};
    else if(f.get("target"))item.targetDate=f.get("target");
@@ -274,6 +311,7 @@ function openDetail(id){
   <div class="stat"><span>הפעם הבאה</span><b>${n?`${fmt(n)} · ${daysBetween(dateISO(),n)>=0?"בעוד "+daysBetween(dateISO(),n)+" ימים":"באיחור"}`:"—"}</b></div>
   <div class="stat"><span>קטגוריה</span><button class="mini" onclick="editField('${i.id}','category')">${esc(c.name)} ✎</button></div>
   <div class="stat"><span>תדירות</span><button class="mini" onclick="editField('${i.id}','frequency')">${i.frequency?`כל ${i.frequency.n} ${unitHe(i.frequency.unit,i.frequency.n)}`:"ללא"} ✎</button></div>
+  <div class="stat"><span>יצירת משימה</span><button class="mini" id="editLead" aria-label="עריכת מועד יצירת משימה, ${leadLabel(i.leadDays??0)}" onclick="editField('${i.id}','leadDays')">${leadLabel(i.leadDays??0)} ✎</button></div>
  </div>
  <button class="primary" onclick="openDone('${i.id}')">עשיתי עכשיו</button>
  <div class="note"><b>הערה כללית</b><p>${esc(i.generalNote||"אין הערה")}</p><button class="mini" onclick="editField('${i.id}','note')">עריכה</button></div>
@@ -286,6 +324,18 @@ async function setSuggested(id,avg){const i=state.items.find(x=>x.id===id);i.fre
 async function togglePause(id){const i=state.items.find(x=>x.id===id);i.paused=!i.paused;await save();openDetail(id);render()}
 function editField(id,type){
  const i=state.items.find(x=>x.id===id);
+ if(type==="leadDays"){
+  openSheet(`<div class="sheet-head"><h2>מועד יצירת המשימה</h2><button class="icon-btn" onclick="openDetail('${id}')">×</button></div>
+   <form id="leadForm">${leadField(i.leadDays??0)}<button class="primary" type="submit" id="saveEdit">שמירה</button></form>`);
+  const lead=bindLeadField(i);
+  document.getElementById("leadForm").onsubmit=async e=>{
+   e.preventDefault();
+   if(!lead.reportValidity()||!validLeadDays(lead.valueAsNumber))return;
+   i.leadDays=lead.valueAsNumber;
+   await save();render();openDetail(id);
+  };
+  return;
+ }
  let body="";
  if(type==="category")body=`<div class="field"><label>קטגוריה</label><select id="editVal">${catsOptions(i.categoryId)}</select></div>`;
  if(type==="note")body=`<div class="field"><label>הערה כללית</label><textarea id="editVal">${esc(i.generalNote||"")}</textarea></div>`;
@@ -381,6 +431,10 @@ document.getElementById("restoreInput").onchange=async e=>{
  try{
   const data=JSON.parse(await e.target.files[0].text());
   if(!Array.isArray(data.items)||!Array.isArray(data.categories))throw Error();
+  for(const item of data.items){
+   if(!Object.hasOwn(item,"leadDays"))item.leadDays=0;
+   if(!validLeadDays(item.leadDays))throw Error();
+  }
   const safeId=x=>typeof x==="string"&&/^[a-zA-Z0-9_.:-]+$/.test(x);
   if(!data.categories.every(c=>safeId(c.id)&&typeof c.name==="string"&&/^#[a-f0-9]{6}$/i.test(c.color))||
     new Set(data.items.map(i=>i.id)).size!==data.items.length||
