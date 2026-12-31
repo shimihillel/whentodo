@@ -86,7 +86,7 @@ async function init(){
  for(const item of state.items)item.leadDays??=0;
  state.cats=(await getData("cats"))||structuredClone(DEFAULT_CATS);
  render();
- if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(()=>{});
  window.Ori?.start();
 }
 
@@ -195,11 +195,13 @@ document.addEventListener("keydown",e=>{
 function catsOptions(sel){return state.cats.sort((a,b)=>a.order-b.order).map(c=>`<option value="${c.id}" ${c.id===sel?"selected":""}>${esc(c.name)}</option>`).join("")}
 
 function validLeadDays(n){return Number.isSafeInteger(n)&&n>=0}
-function leadLabel(n){return n===0?"ביום היעד":n===1?"יום מראש":n===2?"יומיים מראש":n+" ימים מראש"}
+function leadInput(value){
+ return `<input id="leadDays" name="leadDays" type="number" inputmode="numeric" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" required value="${value}" aria-describedby="leadHelp leadPreview">`;
+}
 function leadField(value){
  return `<div class="field lead-field">
-  <label for="leadDays">כמה ימים לפני היעד ליצור משימה?</label>
-  <input id="leadDays" name="leadDays" type="number" inputmode="numeric" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" required value="${value}" aria-describedby="leadHelp leadPreview">
+  <label for="leadDays">ימים מראש</label>
+  ${leadInput(value)}
   <p id="leadHelp">הזיני 0 ליצירה ביום היעד, או למשל 30 כדי שאורי ייצור משימה 30 ימים מראש.</p>
   <p id="leadPreview" aria-live="polite"></p>
  </div>`;
@@ -210,6 +212,7 @@ function bindLeadField(item){
   const n=input.valueAsNumber,valid=validLeadDays(n);
   const error="יש להזין מספר שלם של ימים, מ־0 ומעלה.";
   input.setCustomValidity(valid?"":error);
+  preview.dataset.error=String(!valid);
   input.setAttribute("aria-invalid",String(!valid));
   preview.textContent="";
   if(!valid){preview.textContent=error;return}
@@ -311,7 +314,15 @@ function openDetail(id){
   <div class="stat"><span>הפעם הבאה</span><b>${n?`${fmt(n)} · ${daysBetween(dateISO(),n)>=0?"בעוד "+daysBetween(dateISO(),n)+" ימים":"באיחור"}`:"—"}</b></div>
   <div class="stat"><span>קטגוריה</span><button class="mini" onclick="editField('${i.id}','category')">${esc(c.name)} ✎</button></div>
   <div class="stat"><span>תדירות</span><button class="mini" onclick="editField('${i.id}','frequency')">${i.frequency?`כל ${i.frequency.n} ${unitHe(i.frequency.unit,i.frequency.n)}`:"ללא"} ✎</button></div>
-  <div class="stat"><span>יצירת משימה</span><button class="mini" id="editLead" aria-label="עריכת מועד יצירת משימה, ${leadLabel(i.leadDays??0)}" onclick="editField('${i.id}','leadDays')">${leadLabel(i.leadDays??0)} ✎</button></div>
+  <form class="stat lead-field" id="leadForm">
+   <label for="leadDays">ימים מראש</label>
+   <div class="mini" id="editLead">${leadInput(i.leadDays??0)}<span aria-hidden="true">✎</span></div>
+   <div id="leadActions" hidden>
+    <p id="leadHelp">בחרי כמה ימים לפני היעד אורי ייצור את המשימה. הזיני 0 ליצירה ביום היעד.</p>
+    <p id="leadPreview" aria-live="polite"></p>
+    <div class="lead-buttons"><button class="primary" type="submit" id="saveEdit">שמירה</button><button class="secondary" type="button" id="cancelLead">ביטול</button></div>
+   </div>
+  </form>
  </div>
  <button class="primary" onclick="openDone('${i.id}')">עשיתי עכשיו</button>
  <div class="note"><b>הערה כללית</b><p>${esc(i.generalNote||"אין הערה")}</p><button class="mini" onclick="editField('${i.id}','note')">עריכה</button></div>
@@ -319,23 +330,47 @@ function openDetail(id){
  <div class="history"><h3>היסטוריה (${hist.length})</h3>${hist.map(h=>`<div class="history-entry">${h.image?`<img class="thumb" src="${h.image}" onclick="viewPhoto('${i.id}','${h.id}')">`:"<span></span>"}<div><b>${fmt(h.date)}</b><div>${esc(h.note||"—")}</div></div><div class="small-actions"><button onclick="editHistory('${i.id}','${h.id}')">✎</button><button onclick="deleteHistory('${i.id}','${h.id}')">🗑</button></div></div>`).join("")}</div>
  <button class="secondary" onclick="togglePause('${i.id}')">${i.paused?"הפעלת תדירות מחדש":"השהיית תדירות"}</button>
  <button class="danger-btn" onclick="deleteItem('${i.id}')">מחיקת הפריט</button>`);
+ bindDetailLead(i);
+}
+function bindDetailLead(item){
+ const input=bindLeadField(item),form=input.form,actions=document.getElementById("leadActions");
+ const saveButton=document.getElementById("saveEdit"),cancelButton=document.getElementById("cancelLead");
+ const collapse=()=>{
+  input.value=item.leadDays??0;
+  input.oninput();
+  input.blur();
+  actions.hidden=true;
+ };
+ input.onfocus=()=>{
+  actions.hidden=false;
+  input.select();
+  requestAnimationFrame(()=>form.scrollIntoView({block:"nearest"}));
+ };
+ document.getElementById("editLead").onclick=()=>input.focus();
+ cancelButton.onclick=collapse;
+ form.onkeydown=e=>{
+  if(e.key==="Escape"&&!actions.hidden){e.stopPropagation();e.preventDefault();collapse()}
+ };
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(saveButton.disabled||!input.reportValidity()||!validLeadDays(input.valueAsNumber))return;
+  const before=item.leadDays??0;
+  item.leadDays=input.valueAsNumber;
+  saveButton.disabled=cancelButton.disabled=input.readOnly=true;
+  try{
+   await save();
+   collapse();
+   toast("מספר הימים נשמר ✓");
+  }catch{
+   item.leadDays=before;
+   toast("השמירה לא הצליחה. נסי שוב.");
+  }finally{saveButton.disabled=cancelButton.disabled=input.readOnly=false}
+ };
 }
 async function setSuggested(id,avg){const i=state.items.find(x=>x.id===id);i.frequency={n:avg,unit:"days"};await save();openDetail(id);render()}
 async function togglePause(id){const i=state.items.find(x=>x.id===id);i.paused=!i.paused;await save();openDetail(id);render()}
 function editField(id,type){
  const i=state.items.find(x=>x.id===id);
- if(type==="leadDays"){
-  openSheet(`<div class="sheet-head"><h2>מועד יצירת המשימה</h2><button class="icon-btn" onclick="openDetail('${id}')">×</button></div>
-   <form id="leadForm">${leadField(i.leadDays??0)}<button class="primary" type="submit" id="saveEdit">שמירה</button></form>`);
-  const lead=bindLeadField(i);
-  document.getElementById("leadForm").onsubmit=async e=>{
-   e.preventDefault();
-   if(!lead.reportValidity()||!validLeadDays(lead.valueAsNumber))return;
-   i.leadDays=lead.valueAsNumber;
-   await save();render();openDetail(id);
-  };
-  return;
- }
  let body="";
  if(type==="category")body=`<div class="field"><label>קטגוריה</label><select id="editVal">${catsOptions(i.categoryId)}</select></div>`;
  if(type==="note")body=`<div class="field"><label>הערה כללית</label><textarea id="editVal">${esc(i.generalNote||"")}</textarea></div>`;

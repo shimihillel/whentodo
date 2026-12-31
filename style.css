@@ -106,8 +106,16 @@ body.sheet-open { overflow: hidden; }
 .field { margin: 17px 0; }
 .lead-field p { margin: 8px 0 0; color: #61536e; font-size: 14px; }
 .lead-field #leadPreview:not(:empty) { background: var(--soft); color: var(--primary2); padding: 12px; border-radius: 12px; font-weight: 600; }
-.lead-field input[aria-invalid="true"] ~ #leadPreview:not(:empty) { background: #fff5f6; color: var(--danger); }
-#editLead { overflow-wrap: anywhere; }
+.lead-field #leadPreview[data-error="true"]:not(:empty) { background: #fff5f6; color: var(--danger); }
+#leadForm { flex-wrap: wrap; gap: 0 12px; scroll-margin: 12px; }
+#leadForm > label { flex: 1; padding-block: 12px; color: var(--muted); cursor: text; }
+#editLead { display: flex; align-items: center; gap: 4px; cursor: text; padding: 0 10px; min-height: 44px; }
+#editLead:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+#editLead input { width: 4ch; height: 44px; padding: 0; text-align: center; background: transparent; color: inherit; border: 0; outline: 0; font-size: 16px; appearance: textfield; -moz-appearance: textfield; }
+#editLead input::-webkit-inner-spin-button, #editLead input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#leadActions { flex: 0 0 100%; }
+.lead-buttons { display: flex; gap: 8px; }
+.lead-buttons button { min-height: 44px; padding-block: 9px; }
 .field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #5d5069; }
 .field input, .field select, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 13px; background: var(--card); padding: 13px; color: var(--ink); min-height: 48px; }
 input[type="date"] { min-width: 0; max-width: 100%; }
